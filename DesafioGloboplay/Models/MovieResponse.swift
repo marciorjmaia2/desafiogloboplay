@@ -1,10 +1,3 @@
-//
-//  MovieResponse.swift
-//  DesafioGloboplay
-//
-//  Created by marcio.maia on 29/09/25.
-//
-
 import Foundation
 
 struct MovieResponse: Decodable {
