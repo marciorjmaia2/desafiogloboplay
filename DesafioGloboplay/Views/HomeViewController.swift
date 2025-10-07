@@ -31,7 +31,6 @@ class HomeViewController: UIViewController {
         let cv = UICollectionView(frame: .zero, collectionViewLayout: flow)
         cv.translatesAutoresizingMaskIntoConstraints = false
         cv.backgroundColor = .background
-        cv.contentInset = .zero
         cv.dataSource = self
         cv.delegate = self
         cv.register(MovieCollectionViewCell.self, forCellWithReuseIdentifier: MovieCollectionViewCell.identifier)
@@ -70,9 +69,9 @@ class HomeViewController: UIViewController {
 
         NSLayoutConstraint.activate([
             logoImageView.centerXAnchor.constraint(equalTo: containerView.centerXAnchor),
-            logoImageView.centerYAnchor.constraint(equalTo: containerView.centerYAnchor, constant: -6),
-            logoImageView.widthAnchor.constraint(equalToConstant: 120),
-            logoImageView.heightAnchor.constraint(equalToConstant: 40)
+            logoImageView.centerYAnchor.constraint(equalTo: containerView.centerYAnchor, constant: -20),
+            logoImageView.widthAnchor.constraint(equalToConstant: 160),
+            logoImageView.heightAnchor.constraint(equalToConstant: 55)
         ])
 
         navigationItem.titleView = containerView
@@ -80,7 +79,6 @@ class HomeViewController: UIViewController {
         navigationController?.navigationBar.shadowImage = UIImage()
         navigationController?.navigationBar.backgroundColor = .black
         navigationController?.navigationBar.tintColor = .white
-        navigationController?.navigationBar.prefersLargeTitles = false
     }
 
     private func setupSearch() {
@@ -146,10 +144,14 @@ class HomeViewController: UIViewController {
     private func navigateToMovieDetails(for movie: Movie) {
         guard !isNavigating else { return }
         isNavigating = true
+
         Task { [weak self] in
+            guard let self else { return }
             do {
-                guard let self else { return }
-                let (similar, credits, details) = try await self.viewModel.fetchMovieDetails(for: movie)
+                // busca informações completas do filme
+                let (similar, credits, details) = try await viewModel.fetchMovieDetails(for: movie)
+
+                // cria o ViewModel de detalhes
                 let vm = MovieDetailViewModel(
                     movie: movie,
                     similarMovies: similar,
@@ -157,13 +159,22 @@ class HomeViewController: UIViewController {
                     credits: credits,
                     details: details
                 )
+
+                // instancia a tela de detalhes
                 let vc = MovieDetailViewController()
                 vc.configure(with: vm, movie: movie)
-                vc.onSimilarMovieTapped = { [weak self] next in self?.navigateToMovieDetails(for: next) }
-                self.navigationController?.pushViewController(vc, animated: true)
-                self.isNavigating = false
+                vc.onSimilarMovieTapped = { [weak self] next in
+                    self?.navigateToMovieDetails(for: next)
+                }
+
+                await MainActor.run {
+                    self.navigationController?.pushViewController(vc, animated: true)
+                    self.isNavigating = false
+                }
+
             } catch {
-                self?.isNavigating = false
+                print("❌ Erro ao abrir detalhes: \(error)")
+                self.isNavigating = false
             }
         }
     }
@@ -217,7 +228,8 @@ extension HomeViewController: UICollectionViewDataSource, UICollectionViewDelega
         collectionView === self.collectionView ? viewModel.numberOfItems(in: section) : searchResults.count
     }
 
-    func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
+    func collectionView(_ collectionView: UICollectionView,
+                        cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
         let cell = collectionView.dequeueReusableCell(
             withReuseIdentifier: MovieCollectionViewCell.identifier,
             for: indexPath
@@ -244,6 +256,28 @@ extension HomeViewController: UICollectionViewDataSource, UICollectionViewDelega
     }
 
     func collectionView(_ collectionView: UICollectionView,
+                        viewForSupplementaryElementOfKind kind: String,
+                        at indexPath: IndexPath) -> UICollectionReusableView {
+        guard kind == UICollectionView.elementKindSectionHeader else {
+            return UICollectionReusableView()
+        }
+
+        let header = collectionView.dequeueReusableSupplementaryView(
+            ofKind: kind,
+            withReuseIdentifier: SectionHeaderView.identifier,
+            for: indexPath
+        ) as! SectionHeaderView
+
+        if collectionView === self.collectionView {
+            header.configure(title: viewModel.genreName(for: indexPath.section))
+        } else {
+            header.configure(title: "")
+        }
+
+        return header
+    }
+
+    func collectionView(_ collectionView: UICollectionView,
                         layout collectionViewLayout: UICollectionViewLayout,
                         sizeForItemAt indexPath: IndexPath) -> CGSize {
         if collectionView === self.searchCollectionView {
@@ -257,28 +291,6 @@ extension HomeViewController: UICollectionViewDataSource, UICollectionViewDelega
         } else {
             return CGSize(width: 140, height: 220)
         }
-    }
-
-    func collectionView(_ collectionView: UICollectionView,
-                        layout collectionViewLayout: UICollectionViewLayout,
-                        insetForSectionAt section: Int) -> UIEdgeInsets {
-        if collectionView === self.searchCollectionView {
-            return UIEdgeInsets(top: 8, left: 12, bottom: 12, right: 12)
-        } else {
-            return .zero
-        }
-    }
-
-    func collectionView(_ collectionView: UICollectionView,
-                        layout collectionViewLayout: UICollectionViewLayout,
-                        minimumInteritemSpacingForSectionAt section: Int) -> CGFloat {
-        collectionView === self.searchCollectionView ? 8 : 0
-    }
-
-    func collectionView(_ collectionView: UICollectionView,
-                        layout collectionViewLayout: UICollectionViewLayout,
-                        minimumLineSpacingForSectionAt section: Int) -> CGFloat {
-        collectionView === self.searchCollectionView ? 8 : 0
     }
 }
 

@@ -2,80 +2,73 @@ import Foundation
 
 @MainActor
 class HomeViewModel {
-
+    private let service = MovieService()
     private(set) var genres: [Genre] = []
-    private var moviesByGenre: [Int: [Movie]] = [:]
-    private let movieService = MovieService()
+    private(set) var moviesByGenre: [[Movie]] = []
 
+    // MARK: - Carregar gêneros e filmes
     func fetchGenresAndMovies() async {
         do {
-            let fetchedGenres = try await movieService.fetchGenres()
-            self.genres = fetchedGenres
-
-            await withTaskGroup(of: (Int, [Movie]).self) { group in
-                for genre in fetchedGenres {
+            genres = try await service.fetchGenres()
+            moviesByGenre = try await withThrowingTaskGroup(of: [Movie].self) { group in
+                for genre in genres {
                     group.addTask {
-                        do {
-                            let movies = try await self.movieService.fetchMoviesByGenre(genreId: genre.id)
-                            return (genre.id, movies)
-                        } catch {
-                            return (genre.id, [])
-                        }
+                        try await self.service.fetchMoviesByGenre(genreId: genre.id)
                     }
                 }
-                for await (genreId, movies) in group {
-                    if !movies.isEmpty {
-                        self.moviesByGenre[genreId] = movies
-                    }
-                }
+                return try await group.reduce(into: []) { $0.append($1) }
             }
-            self.genres = self.genres.filter { self.moviesByGenre[$0.id] != nil }
         } catch {
-            print("Erro ao buscar gêneros e filmes: \(error)")
+            print("❌ Erro ao carregar gêneros e filmes: \(error)")
         }
     }
 
-    func fetchMovieDetails(for movie: Movie) async throws -> (similar: [Movie], credits: CreditsResponse, details: MovieDetailResponse) {
-        async let similarMovies = movieService.fetchSimilarMovies(movieId: movie.id)
-        async let credits = movieService.fetchCredits(movieId: movie.id)
-        async let details = movieService.fetchMovieDetails(movieId: movie.id)
-        return try await (similar: similarMovies, credits: credits, details: details)
-    }
-
+    // ✅ Novo método compatível com FavoritesViewController
     func getGenres() async -> [Genre] {
-        if !genres.isEmpty { return genres }
         do {
-            let fetchedGenres = try await movieService.fetchGenres()
-            self.genres = fetchedGenres
-            return fetchedGenres
+            if genres.isEmpty {
+                genres = try await service.fetchGenres()
+            }
         } catch {
-            print("Falha ao buscar gêneros: \(error)")
-            return []
+            print("❌ Erro ao carregar gêneros: \(error)")
         }
+        return genres
     }
 
-    func numberOfSections() -> Int { genres.count }
+    // MARK: - Busca
+    func searchMovies(query: String) async throws -> [Movie] {
+        try await service.searchMovies(query: query)
+    }
 
-    func titleForSection(_ sectionIndex: Int) -> String {
-        guard sectionIndex < genres.count else { return "" }
-        return genres[sectionIndex].name
+    // MARK: - CollectionView
+    func numberOfSections() -> Int {
+        genres.count
     }
 
     func numberOfItems(in section: Int) -> Int {
-        guard section < genres.count else { return 0 }
-        let genre = genres[section]
-        return moviesByGenre[genre.id]?.count ?? 0
+        guard section < moviesByGenre.count else { return 0 }
+        return moviesByGenre[section].count
     }
 
     func movieAt(indexPath: IndexPath) -> Movie? {
-        guard indexPath.section < genres.count else { return nil }
-        let genre = genres[indexPath.section]
-        guard let movies = moviesByGenre[genre.id], indexPath.item < movies.count else { return nil }
-        return movies[indexPath.item]
+        guard indexPath.section < moviesByGenre.count,
+              indexPath.item < moviesByGenre[indexPath.section].count else {
+            return nil
+        }
+        return moviesByGenre[indexPath.section][indexPath.item]
     }
 
-    func searchMovies(query: String) async throws -> [Movie] {
-        try await movieService.searchMovies(query: query)
+    func genreName(for section: Int) -> String {
+        guard section < genres.count else { return "" }
+        return genres[section].name
+    }
+
+    // MARK: - Detalhes
+    func fetchMovieDetails(for movie: Movie) async throws -> ([Movie], CreditsResponse, MovieDetailResponse) {
+        let similar = try await service.fetchSimilarMovies(movieId: movie.id)
+        let credits = try await service.fetchCredits(movieId: movie.id)
+        let details = try await service.fetchMovieDetails(movieId: movie.id)
+        return (similar, credits, details)
     }
 }
 
