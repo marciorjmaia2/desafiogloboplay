@@ -107,7 +107,7 @@ class FavoritesViewController: UIViewController {
                 self.navigationController?.pushViewController(vc, animated: true)
                 self.isNavigating = false
             } catch {
-                print("❌ Erro ao navegar: \(error)")
+                print("Erro ao navegar: \(error)")
                 self.isNavigating = false
             }
         }

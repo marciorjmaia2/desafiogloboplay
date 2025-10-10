@@ -1,21 +1,26 @@
 import UIKit
 
 class HomeViewController: UIViewController {
-    private let viewModel = HomeViewModel()
-    private var isNavigating = false
-    private var searchResults: [Movie] = []
-    private let searchController = UISearchController(searchResultsController: nil)
 
-    private lazy var collectionView: UICollectionView = {
+    // MARK: - Variáveis de controle e dados
+    private let viewModel = HomeViewModel()
+    private var isNavigating = false //abrir uma tela por vez
+    private var searchResults: [Movie] = [] //criação de lista de filmes encontrados na busca
+    private let searchController = UISearchController(searchResultsController: nil) //classe UIKit que adiciona uma barra de pesquisa (dentro de uma tela)
+
+    // MARK: - Componentes visuais
+    private lazy var collectionView: UICollectionView = { //lista principal da tela inicial
         let layout = UICollectionViewCompositionalLayout { _, _ in
-            HomeViewController.createSectionLayout()
+            HomeViewController.createSectionLayout() //metodo createSectionLayout() define o tamanho e espaçamento dos filmes.
         }
-        let cv = UICollectionView(frame: .zero, collectionViewLayout: layout)
+
+        let cv = UICollectionView(frame: .zero, collectionViewLayout: layout) //Cria a lista cv começando vazia e usando o layout
         cv.translatesAutoresizingMaskIntoConstraints = false
         cv.backgroundColor = .background
         cv.dataSource = self
         cv.delegate = self
-        cv.register(MovieCollectionViewCell.self, forCellWithReuseIdentifier: MovieCollectionViewCell.identifier)
+        cv.register(MovieCollectionViewCell.self,
+                    forCellWithReuseIdentifier: MovieCollectionViewCell.identifier)
         cv.register(SectionHeaderView.self,
                     forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader,
                     withReuseIdentifier: SectionHeaderView.identifier)
@@ -23,40 +28,47 @@ class HomeViewController: UIViewController {
         return cv
     }()
 
-    private lazy var searchCollectionView: UICollectionView = {
+    private lazy var searchCollectionView: UICollectionView = { //Cria a lista de resultados da busca
         let flow = UICollectionViewFlowLayout()
         flow.minimumLineSpacing = 8
         flow.minimumInteritemSpacing = 8
-        flow.estimatedItemSize = .zero
-        let cv = UICollectionView(frame: .zero, collectionViewLayout: flow)
+        flow.estimatedItemSize = .zero //cada célula terá um tamanho fixo definido manualmente
+
+        let cv = UICollectionView(frame: .zero, collectionViewLayout: flow) // Cria a lista (cv) usando o layout (flow)
         cv.translatesAutoresizingMaskIntoConstraints = false
         cv.backgroundColor = .background
         cv.dataSource = self
         cv.delegate = self
-        cv.register(MovieCollectionViewCell.self, forCellWithReuseIdentifier: MovieCollectionViewCell.identifier)
-        cv.isHidden = true
+        cv.register(MovieCollectionViewCell.self,
+                    forCellWithReuseIdentifier: MovieCollectionViewCell.identifier)
+        cv.isHidden = true // Esconde até o usuário começar a buscar
         return cv
     }()
 
+    // MARK: - Ciclo de vida da View
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .background
+
         setupNavigationBar()
         setupSearch()
         setupLayout()
+
         Task {
             await viewModel.fetchGenresAndMovies()
             collectionView.reloadData()
         }
     }
 
-    override func viewDidLayoutSubviews() {
+    override func viewDidLayoutSubviews() { //Essa função é chamada toda vez que o sistema redesenha a tela
         super.viewDidLayoutSubviews()
+        // Garante que o layout da CollectionView de busca seja atualizado corretamente
         if let flow = searchCollectionView.collectionViewLayout as? UICollectionViewFlowLayout {
             flow.invalidateLayout()
         }
     }
 
+    // MARK: - Configuração da Navigation Bar
     private func setupNavigationBar() {
         let logoImage = UIImage(named: "globoplayLogo")?.withRenderingMode(.alwaysTemplate)
         let logoImageView = UIImageView(image: logoImage)
@@ -64,7 +76,7 @@ class HomeViewController: UIViewController {
         logoImageView.tintColor = .white
         logoImageView.translatesAutoresizingMaskIntoConstraints = false
 
-        let containerView = UIView()
+        let containerView = UIView() //Cria uma view “caixa” (container) pra segurar o logo
         containerView.addSubview(logoImageView)
 
         NSLayoutConstraint.activate([
@@ -75,62 +87,73 @@ class HomeViewController: UIViewController {
         ])
 
         navigationItem.titleView = containerView
+        //removem o fundo e a sombra padrão da barra.
         navigationController?.navigationBar.setBackgroundImage(UIImage(), for: .default)
         navigationController?.navigationBar.shadowImage = UIImage()
         navigationController?.navigationBar.backgroundColor = .black
         navigationController?.navigationBar.tintColor = .white
     }
 
+    // MARK: - Configuração da barra de busca (Search Bar)
     private func setupSearch() {
         searchController.searchResultsUpdater = self
-        searchController.obscuresBackgroundDuringPresentation = false
-        searchController.hidesNavigationBarDuringPresentation = false
+        searchController.obscuresBackgroundDuringPresentation = false// impede o efeito de escurecer o fundo quando a barra de busca é ativada
+        searchController.hidesNavigationBarDuringPresentation = false //impede que a barra superior (com o logo Globoplay) desapareça
         searchController.searchBar.placeholder = "Buscar filmes"
-        searchController.searchBar.autocapitalizationType = .none
-        searchController.searchBar.returnKeyType = .search
+        searchController.searchBar.autocapitalizationType = .none //mpede o teclado de colocar letra maiúscula automaticamente no começo da busca
+        searchController.searchBar.returnKeyType = .search //Muda o botão “Enter” do teclado para “Buscar”.
         searchController.searchBar.delegate = self
-        navigationItem.searchController = searchController
-        navigationItem.hidesSearchBarWhenScrolling = false
-        definesPresentationContext = true
+
+        navigationItem.searchController = searchController //Coloca a barra de busca na parte de cima da tela.
+        navigationItem.hidesSearchBarWhenScrolling = false //manter a barra visível o tempo todo
+        definesPresentationContext = true //Limita a busca a essa tela.
     }
 
+    // MARK: - Configuração do layout das CollectionViews
     private func setupLayout() {
         view.addSubview(collectionView)
         view.addSubview(searchCollectionView)
 
         NSLayoutConstraint.activate([
-            collectionView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            collectionView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),//fica encostada no topo da tela — mas respeitando o espaço seguro
             collectionView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             collectionView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
 
-            searchCollectionView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            searchCollectionView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),//fica encostada no topo da tela — mas respeitando o espaço seguro
             searchCollectionView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             searchCollectionView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             searchCollectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
     }
 
+    // MARK: - Alterna entre a tela normal e a tela de resultados
     private func setSearchVisible(_ visible: Bool) {
         searchCollectionView.isHidden = !visible
         collectionView.isHidden = visible
     }
 
+    // MARK: - Lógica principal da busca
     private func performSearch(_ query: String) {
-        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty else {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines) //recebe um texto chamado query, que é o que o usuário digitou na barra de busca.
+        //Limpa o texto da busca (tira espaços)
+
+        guard !q.isEmpty else {  // Se a busca estiver vazia → limpa a tela e mostra novamente os gêneros
             searchResults = []
             searchCollectionView.reloadData()
             setSearchVisible(false)
             return
         }
+
+        // Mostra os resultados
         setSearchVisible(true)
+
         Task {
-            do {
-                let results = try await viewModel.searchMovies(query: q)
-                await MainActor.run {
-                    self.searchResults = results
-                    self.searchCollectionView.reloadData()
+            do { //roda a busca
+                let results = try await viewModel.searchMovies(query: q) //O app pede ao viewModel para procurar os filmes com o nome digitado (q).
+                await MainActor.run { //Quando a resposta chega, o app volta pra tela principal (MainActor)
+                    self.searchResults = results //guarda os filmes que vieram da API.
+                    self.searchCollectionView.reloadData() //recarrega a tela com os novos filmes.
                 }
             } catch {
                 await MainActor.run {
@@ -141,18 +164,18 @@ class HomeViewController: UIViewController {
         }
     }
 
+    // MARK: - Navegação para tela de detalhes
     private func navigateToMovieDetails(for movie: Movie) {
-        guard !isNavigating else { return }
+        guard !isNavigating else { return } //impede que a tela seja aberta duas vezes seguidas.
         isNavigating = true
 
         Task { [weak self] in
             guard let self else { return }
             do {
-                // busca informações completas do filme
-                let (similar, credits, details) = try await viewModel.fetchMovieDetails(for: movie)
+                // Busca informações completas do filme
+                let (similar, credits, details) = try await viewModel.fetchMovieDetails(for: movie) //requisição completa dos detalhes do filme na API
 
-                // cria o ViewModel de detalhes
-                let vm = MovieDetailViewModel(
+                let vm = MovieDetailViewModel( // Cria o ViewModel de detalhes
                     movie: movie,
                     similarMovies: similar,
                     genres: self.viewModel.genres,
@@ -160,9 +183,11 @@ class HomeViewController: UIViewController {
                     details: details
                 )
 
-                // instancia a tela de detalhes
+                // Instancia e configura a tela de detalhes
                 let vc = MovieDetailViewController()
                 vc.configure(with: vm, movie: movie)
+
+                // Permite navegar entre filmes semelhantes dentro da tela de detalhes
                 vc.onSimilarMovieTapped = { [weak self] next in
                     self?.navigateToMovieDetails(for: next)
                 }
@@ -173,12 +198,13 @@ class HomeViewController: UIViewController {
                 }
 
             } catch {
-                print("❌ Erro ao abrir detalhes: \(error)")
+                print("Erro ao abrir detalhes: \(error)")
                 self.isNavigating = false
             }
         }
     }
 
+    // MARK: - Layout da seção principal (Compositional Layout)
     static func createSectionLayout() -> NSCollectionLayoutSection {
         let item = NSCollectionLayoutItem(
             layoutSize: .init(widthDimension: .absolute(140), heightDimension: .absolute(220))
@@ -195,18 +221,24 @@ class HomeViewController: UIViewController {
         section.contentInsets = .init(top: 0, leading: 16, bottom: 20, trailing: 16)
 
         let header = NSCollectionLayoutBoundarySupplementaryItem(
-            layoutSize: .init(widthDimension: .fractionalWidth(1.0), heightDimension: .absolute(40)),
+            layoutSize: .init(widthDimension: .fractionalWidth(1.0),
+                              heightDimension: .absolute(40)),
             elementKind: UICollectionView.elementKindSectionHeader,
             alignment: .top
         )
+
         section.boundarySupplementaryItems = [header]
         return section
     }
 }
 
+// MARK: - Atualização dos resultados da busca
 extension HomeViewController: UISearchResultsUpdating, UISearchBarDelegate {
+
     func updateSearchResults(for searchController: UISearchController) {
-        NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(triggerSearch), object: nil)
+        NSObject.cancelPreviousPerformRequests(withTarget: self,
+                                               selector: #selector(triggerSearch),
+                                               object: nil)
         perform(#selector(triggerSearch), with: nil, afterDelay: 0.35)
     }
 
@@ -219,13 +251,20 @@ extension HomeViewController: UISearchResultsUpdating, UISearchBarDelegate {
     }
 }
 
-extension HomeViewController: UICollectionViewDataSource, UICollectionViewDelegate, UICollectionViewDelegateFlowLayout {
+// MARK: - Configuração da CollectionView
+extension HomeViewController: UICollectionViewDataSource,
+                              UICollectionViewDelegate,
+                              UICollectionViewDelegateFlowLayout {
+
     func numberOfSections(in collectionView: UICollectionView) -> Int {
         collectionView === self.collectionView ? viewModel.numberOfSections() : 1
     }
 
-    func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
-        collectionView === self.collectionView ? viewModel.numberOfItems(in: section) : searchResults.count
+    func collectionView(_ collectionView: UICollectionView,
+                        numberOfItemsInSection section: Int) -> Int {
+        collectionView === self.collectionView ?
+        viewModel.numberOfItems(in: section) :
+        searchResults.count
     }
 
     func collectionView(_ collectionView: UICollectionView,
@@ -246,8 +285,10 @@ extension HomeViewController: UICollectionViewDataSource, UICollectionViewDelega
         return cell
     }
 
-    func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
-        if collectionView === self.collectionView, let movie = viewModel.movieAt(indexPath: indexPath) {
+    func collectionView(_ collectionView: UICollectionView,
+                        didSelectItemAt indexPath: IndexPath) {
+        if collectionView === self.collectionView,
+           let movie = viewModel.movieAt(indexPath: indexPath) {
             navigateToMovieDetails(for: movie)
         } else {
             let movie = searchResults[indexPath.item]

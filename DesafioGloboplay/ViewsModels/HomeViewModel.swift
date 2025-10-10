@@ -19,18 +19,17 @@ class HomeViewModel {
                 return try await group.reduce(into: []) { $0.append($1) }
             }
         } catch {
-            print("❌ Erro ao carregar gêneros e filmes: \(error)")
+            print("Erro ao carregar gêneros e filmes: \(error)")
         }
     }
 
-    // ✅ Novo método compatível com FavoritesViewController
     func getGenres() async -> [Genre] {
         do {
             if genres.isEmpty {
                 genres = try await service.fetchGenres()
             }
         } catch {
-            print("❌ Erro ao carregar gêneros: \(error)")
+            print("Erro ao carregar gêneros: \(error)")
         }
         return genres
     }

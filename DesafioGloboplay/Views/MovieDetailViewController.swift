@@ -1,105 +1,109 @@
 import UIKit
 import Kingfisher
 
+
 class MovieDetailViewController: UIViewController {
 
-    private let scrollView = UIScrollView()
-    private let contentView = UIView()
+    // MARK: - Views principais
+    private let scrollView = UIScrollView() // Scroll principal da tela
+    private let contentView = UIView() // Container de todo conteúdo
 
-    private let headerContainerView = UIView()
-    private let backgroundBlurImageView = UIImageView()
-    private let gradientView = UIView()
-    private let gradientLayer = CAGradientLayer()
-    private let dimView: UIView = {
-        let v = UIView()
-        v.backgroundColor = UIColor.black.withAlphaComponent(0.18)
-        return v
-    }()
+    private let headerContainerView = UIView() // Container do cabeçalho do filme
+    private let backgroundBlurImageView = UIImageView() // Imagem de fundo com blur
+    private let gradientView = UIView() // View para gradient sobre a imagem
+    private let gradientLayer = CAGradientLayer() // Gradient layer real
 
-    private let posterImageView = UIImageView()
-    private let titleLabel = UILabel()
-    private let subtitleLabel = UILabel()
-    private let descriptionLabel = UILabel()
+    private let posterImageView = UIImageView() // Poster do filme
+    private let titleLabel = UILabel() // Título do filme
+    private let subtitleLabel = UILabel() // Gêneros ou subtítulo
+    private let descriptionLabel = UILabel() // Descrição do filme
 
-    private let watchButton = UIButton(type: .system)
-    private let favoriteButton = UIButton(type: .system)
+    private let watchButton = UIButton(type: .system) // Botão "Assista"
+    private let favoriteButton = UIButton(type: .system) // Botão "Minha Lista"
 
-    private let segmentedControl = UISegmentedControl(items: ["ASSISTA TAMBÉM", "DETALHES"])
-    private let similarMoviesButton = UIButton(type: .system)
-    private let detailsButton = UIButton(type: .system)
-    private let tabButtonsStackView = UIStackView()
-    private let underlineView = UIView()
-    private var underlineLeadingConstraint: NSLayoutConstraint!
+    private let segmentedControl = UISegmentedControl(items: ["ASSISTA TAMBÉM", "DETALHES"]) // Controle de abas
+    private let similarMoviesButton = UIButton(type: .system) // Aba "Assista Também"
+    private let detailsButton = UIButton(type: .system) // Aba "Detalhes"
+    private let tabButtonsStackView = UIStackView() // Stack para as abas
+    private let underlineView = UIView() // Linha que indica aba selecionada
+    private var underlineLeadingConstraint: NSLayoutConstraint! // Constraint para mover a linha
 
-    private let pageContainerView = UIView()
-    private let similarCollectionView: UICollectionView
-    private let detailsLabel = UILabel()
+    private let pageContainerView = UIView() // Container das abas
+    private let similarCollectionView: UICollectionView // Lista de filmes similares
+    private let detailsLabel = UILabel() // Label de detalhes do filme
 
-    private var viewModel: MovieDetailViewModel?
-    private var movie: Movie?
-    private var lastKnownWidth: CGFloat = 0
-    private var similarCollectionViewHeightConstraint: NSLayoutConstraint?
-    var onSimilarMovieTapped: ((Movie) -> Void)?
+    private var viewModel: MovieDetailViewModel? // ViewModel da tela
+    private var movie: Movie? // Filme atual
+    private var lastKnownWidth: CGFloat = 0 // Última largura da view para recalcular layout
+    private var similarCollectionViewHeightConstraint: NSLayoutConstraint? // Altura da collection dinâmica
+    var onSimilarMovieTapped: ((Movie) -> Void)? // Callback ao clicar filme similar
 
+    // MARK: - Inicialização
     init() {
-        let layout = UICollectionViewFlowLayout()
-        layout.scrollDirection = .vertical
-        layout.minimumLineSpacing = 12
-        layout.minimumInteritemSpacing = 8
-        let screenWidth = UIScreen.main.bounds.width
-        let itemsPerRow: CGFloat = 3
-        let totalSpacing = (itemsPerRow - 1) * layout.minimumInteritemSpacing + 32
-        let itemWidth = (screenWidth - totalSpacing) / itemsPerRow
-        layout.itemSize = CGSize(width: itemWidth, height: itemWidth * 1.8)
+        let layout = UICollectionViewFlowLayout() // Layout da collection
+        layout.scrollDirection = .vertical // Scroll vertical
+        layout.minimumLineSpacing = 12 // Espaço entre linhas
+        layout.minimumInteritemSpacing = 8 // Espaço entre colunas
 
-        similarCollectionView = UICollectionView(frame: .zero, collectionViewLayout: layout)
-        similarCollectionView.backgroundColor = .clear
+        let screenWidth = UIScreen.main.bounds.width // Largura da tela
+        let itemsPerRow: CGFloat = 3 // Quantos itens por linha
+        let totalSpacing = (itemsPerRow - 1) * layout.minimumInteritemSpacing + 32 // Espaço total
+        let itemWidth = (screenWidth - totalSpacing) / itemsPerRow // Largura de cada item
+        layout.itemSize = CGSize(width: itemWidth, height: itemWidth * 1.8) // Tamanho do item
 
-        super.init(nibName: nil, bundle: nil)
+        similarCollectionView = UICollectionView(frame: .zero, collectionViewLayout: layout) // Cria collection
+        similarCollectionView.backgroundColor = .background // Cor de fundo
+
+        super.init(nibName: nil, bundle: nil) // Chamada do super
     }
 
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented") // Não suporta Storyboard
+    }
 
+    // MARK: - Ciclo de vida
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .background
-        setupUI()
-        setupActions()
-        gradientLayer.colors = [UIColor.clear.cgColor, UIColor.black.cgColor]
-        gradientLayer.locations = [0.0, 1.0]
-        gradientView.layer.addSublayer(gradientLayer)
+        view.backgroundColor = .background // Cor de fundo principal
+        setupUI() // Monta interface
+        setupActions() // Configura ações dos botões
+
+        gradientLayer.colors = [UIColor.black.withAlphaComponent(0.3).cgColor, UIColor.black.cgColor] // Gradient transparente
+        gradientLayer.locations = [0.0, 1.0] // Localização do gradient
+        gradientView.layer.addSublayer(gradientLayer) // Adiciona ao layer
     }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        updateFavoriteButtonState()
+        updateFavoriteButtonState() // Atualiza estado do botão favorito
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        if view.bounds.width != lastKnownWidth {
+        if view.bounds.width != lastKnownWidth { // Verifica se mudou a largura
             lastKnownWidth = view.bounds.width
-            updateCollectionViewHeight()
+            updateCollectionViewHeight() // Atualiza altura da collection
         }
-        gradientLayer.frame = gradientView.bounds
+        gradientLayer.frame = gradientView.bounds // Ajusta frame do gradient
     }
 
+    // MARK: - Configuração com dados do filme
     func configure(with viewModel: MovieDetailViewModel, movie: Movie) {
         self.viewModel = viewModel
         self.movie = movie
 
-        titleLabel.text = viewModel.title
-        subtitleLabel.text = viewModel.genreNames
-        descriptionLabel.text = viewModel.overview
-        detailsLabel.text = viewModel.detailsText
+        titleLabel.text = viewModel.title // Título
+        subtitleLabel.text = viewModel.genreNames // Gêneros
+        descriptionLabel.text = viewModel.overview // Sinopse
+        detailsLabel.text = viewModel.detailsText // Detalhes completos
 
-        posterImageView.kf.indicatorType = .activity
-        posterImageView.kf.setImage(with: viewModel.posterURL, options: [.transition(.fade(0.2))])
+        posterImageView.kf.indicatorType = .activity // Spinner enquanto carrega
+        posterImageView.kf.setImage(with: viewModel.posterURL, options: [.transition(.fade(0.2))]) // Carrega poster
 
-        let blur = BlurImageProcessor(blurRadius: 3)
-        let downsample = DownsamplingImageProcessor(size: CGSize(width: UIScreen.main.bounds.width, height: 600))
-        let processor = downsample |> blur
-        backgroundBlurImageView.kf.indicatorType = .activity
+        let blur = BlurImageProcessor(blurRadius: 3) // Blur
+        let downsample = DownsamplingImageProcessor(size: CGSize(width: UIScreen.main.bounds.width, height: 600)) // Reduz tamanho
+        let processor = downsample |> blur // Combina processadores
+        backgroundBlurImageView.kf.indicatorType = .activity // Spinner
         backgroundBlurImageView.kf.setImage(
             with: viewModel.posterURL,
             options: [
@@ -110,111 +114,126 @@ class MovieDetailViewController: UIViewController {
             ]
         )
 
-        similarCollectionView.reloadData()
-        updateFavoriteButtonState()
-        view.layoutIfNeeded()
-        updateCollectionViewHeight()
+        similarCollectionView.reloadData() // Recarrega filmes similares
+        updateFavoriteButtonState() // Atualiza botão favorito
+        view.layoutIfNeeded() // Força layout
+        updateCollectionViewHeight() // Ajusta altura collection
     }
 
+    // MARK: - Ações dos botões
     private func setupActions() {
-        segmentedControl.addTarget(self, action: #selector(segmentChanged), for: .valueChanged)
-        watchButton.addTarget(self, action: #selector(watchButtonTapped), for: .touchUpInside)
-        favoriteButton.addTarget(self, action: #selector(favoriteButtonTapped), for: .touchUpInside)
-        similarMoviesButton.addTarget(self, action: #selector(tabButtonTapped(_:)), for: .touchUpInside)
-        detailsButton.addTarget(self, action: #selector(tabButtonTapped(_:)), for: .touchUpInside)
+        segmentedControl.addTarget(self, action: #selector(segmentChanged), for: .valueChanged) // Mudou aba
+        watchButton.addTarget(self, action: #selector(watchButtonTapped), for: .touchUpInside) // Assistir
+        favoriteButton.addTarget(self, action: #selector(favoriteButtonTapped), for: .touchUpInside) // Favorito
+        similarMoviesButton.addTarget(self, action: #selector(tabButtonTapped(_:)), for: .touchUpInside) // Aba similar
+        detailsButton.addTarget(self, action: #selector(tabButtonTapped(_:)), for: .touchUpInside) // Aba detalhes
+    }
+
+    // MARK: - Player de Trailer
+    @objc private func watchButtonTapped() {
+        guard let movie else { return } // Garante que exista filme
+
+        Task {
+            do {
+                let videos = try await MovieService().fetchMovieVideos(movieId: movie.id) // Busca vídeos
+                if let trailer = videos.first(where: { $0.site == "YouTube" && $0.type == "Trailer" }) {
+                    await MainActor.run {
+                        let playerVC = PlayerViewController(videoKey: trailer.key) // Cria player
+                        playerVC.modalTransitionStyle = .crossDissolve //fade in/fade out
+                        playerVC.modalPresentationStyle = .fullScreen
+                        present(playerVC, animated: true) // Apresenta tela
+                    }
+                } else {
+                    print("Nenhum trailer disponível.")
+                }
+            } catch {
+                print("Erro ao abrir trailer: \(error)")
+            }
+        }
     }
 
     @objc private func favoriteButtonTapped() {
-        guard let movie else { return }
-        if FavoritesManager.shared.isFavorite(movie: movie) {
-            FavoritesManager.shared.removeFavorite(movie: movie)
+        guard let movie else { return } // Verifica filme
+
+        if FavoritesManager.shared.isFavorite(movie: movie) { // Já é favorito?
+            FavoritesManager.shared.removeFavorite(movie: movie) // Remove
         } else {
-            FavoritesManager.shared.addFavorite(movie: movie)
+            FavoritesManager.shared.addFavorite(movie: movie) // Adiciona
         }
-        updateFavoriteButtonState()
+
+        updateFavoriteButtonState() // Atualiza UI
     }
 
     @objc private func tabButtonTapped(_ sender: UIButton) {
-        let selectedIndex = (sender == similarMoviesButton) ? 0 : 1
-        guard selectedIndex != segmentedControl.selectedSegmentIndex else { return }
-        segmentedControl.selectedSegmentIndex = selectedIndex
-        segmentedControl.sendActions(for: .valueChanged)
+        let selectedIndex = (sender == similarMoviesButton) ? 0 : 1 // Define aba
+        guard selectedIndex != segmentedControl.selectedSegmentIndex else { return } // Evita repetir
+        segmentedControl.selectedSegmentIndex = selectedIndex // Atualiza segment
+        segmentedControl.sendActions(for: .valueChanged) // Dispara evento
     }
 
     @objc private func segmentChanged() {
-        let showSimilar = segmentedControl.selectedSegmentIndex == 0
-        if showSimilar {
-            underlineLeadingConstraint.constant = 0
-        } else {
-            let offset = detailsButton.frame.minX - similarMoviesButton.frame.minX
-            underlineLeadingConstraint.constant = offset
-        }
-        UIView.animate(withDuration: 0.35, delay: 0, options: .curveEaseInOut, animations: {
-            self.contentView.layoutIfNeeded()
-            self.similarCollectionView.alpha = showSimilar ? 1 : 0
-            self.detailsLabel.alpha = showSimilar ? 0 : 1
-        })
-        updateButtonStyles()
-    }
+        let showSimilar = segmentedControl.selectedSegmentIndex == 0 // Qual aba mostrar
+        underlineLeadingConstraint.constant = showSimilar ? 0 : detailsButton.frame.minX - similarMoviesButton.frame.minX // Move underline
 
-    @objc private func watchButtonTapped() { }
+        UIView.animate(withDuration: 0.35, delay: 0, options: .curveEaseInOut) {
+            self.contentView.layoutIfNeeded() // Anima layout
+            self.similarCollectionView.alpha = showSimilar ? 1 : 0 // Mostra/oculta collection
+            self.detailsLabel.alpha = showSimilar ? 0 : 1 // Mostra/oculta detalhes
+        }
+        updateButtonStyles() // Atualiza cores das abas
+    }
 
     private func updateFavoriteButtonState() {
         guard let movie else { return }
-        let isFav = FavoritesManager.shared.isFavorite(movie: movie)
-        var config = favoriteButton.configuration ?? UIButton.Configuration.filled()
+        let isFav = FavoritesManager.shared.isFavorite(movie: movie) // Verifica favorito
+        var config = favoriteButton.configuration ?? UIButton.Configuration.filled() // Pega config atual
+
         if isFav {
-            config.baseBackgroundColor = UIColor(white: 0.1, alpha: 1.0)
-            config.baseForegroundColor = .white
-            let symbolConfig = UIImage.SymbolConfiguration(pointSize: 14, weight: .regular)
-            config.image = UIImage(systemName: "checkmark", withConfiguration: symbolConfig)
+            config.baseBackgroundColor = UIColor(white: 0.1, alpha: 1.0) // Fundo escuro
+            config.baseForegroundColor = .white // Texto branco
+            config.image = UIImage(systemName: "checkmark") // Ícone check
             var title = AttributedString("Adicionado")
             title.font = .boldSystemFont(ofSize: 16)
             config.attributedTitle = title
         } else {
-            config.baseBackgroundColor = .black
-            config.baseForegroundColor = .lightGray
-            let symbolConfig = UIImage.SymbolConfiguration(pointSize: 14, weight: .regular)
-            config.image = UIImage(systemName: "star.fill", withConfiguration: symbolConfig)
+            config.baseBackgroundColor = .black // Fundo preto
+            config.baseForegroundColor = .lightGray // Texto cinza
+            config.image = UIImage(systemName: "star.fill") // Ícone estrela
             var title = AttributedString("Minha Lista")
             title.font = .boldSystemFont(ofSize: 16)
             config.attributedTitle = title
         }
-        favoriteButton.configuration = config
+
+        favoriteButton.configuration = config // Aplica config
     }
 
     private func updateButtonStyles() {
-        let isSimilarSelected = segmentedControl.selectedSegmentIndex == 0
+        let isSimilarSelected = segmentedControl.selectedSegmentIndex == 0 // Aba atual
         similarMoviesButton.configuration?.baseForegroundColor = isSimilarSelected ? .white : .lightGray
         detailsButton.configuration?.baseForegroundColor = isSimilarSelected ? .lightGray : .white
     }
 
     private func updateCollectionViewHeight() {
-        let contentHeight = similarCollectionView.collectionViewLayout.collectionViewContentSize.height
-        if similarCollectionViewHeightConstraint?.constant != contentHeight {
-            similarCollectionViewHeightConstraint?.constant = contentHeight
+        let contentHeight = similarCollectionView.collectionViewLayout.collectionViewContentSize.height // Altura do conteúdo
+        if similarCollectionViewHeightConstraint?.constant != contentHeight { // Se mudou
+            similarCollectionViewHeightConstraint?.constant = contentHeight // Atualiza constraint
         }
     }
 
+    // MARK: - Montagem da interface
     private func setupUI() {
-        [scrollView, contentView, headerContainerView, backgroundBlurImageView, gradientView, dimView,
+        [scrollView, contentView, headerContainerView, backgroundBlurImageView, gradientView,
          posterImageView, titleLabel, subtitleLabel, descriptionLabel, watchButton, favoriteButton,
          tabButtonsStackView, underlineView, pageContainerView, similarCollectionView, detailsLabel].forEach {
-            $0.translatesAutoresizingMaskIntoConstraints = false
+            $0.translatesAutoresizingMaskIntoConstraints = false // Desabilita autoresizing
         }
 
-        headerContainerView.clipsToBounds = true
-        backgroundBlurImageView.contentMode = .scaleAspectFill
-        backgroundBlurImageView.clipsToBounds = true
-
+        // Adiciona views na hierarquia
         view.addSubview(scrollView)
         scrollView.addSubview(contentView)
-
         contentView.addSubview(headerContainerView)
         headerContainerView.addSubview(backgroundBlurImageView)
         headerContainerView.addSubview(gradientView)
-        headerContainerView.addSubview(dimView)
-
         headerContainerView.addSubview(posterImageView)
         headerContainerView.addSubview(titleLabel)
         headerContainerView.addSubview(subtitleLabel)
@@ -223,13 +242,11 @@ class MovieDetailViewController: UIViewController {
         headerContainerView.addSubview(favoriteButton)
         headerContainerView.addSubview(tabButtonsStackView)
         headerContainerView.addSubview(underlineView)
-
         contentView.addSubview(pageContainerView)
-        pageContainerView.backgroundColor = .background
         pageContainerView.addSubview(detailsLabel)
         pageContainerView.addSubview(similarCollectionView)
-        similarCollectionView.backgroundColor = .background
 
+        // Configurações de estilos
         titleLabel.font = .boldSystemFont(ofSize: 24)
         titleLabel.textColor = .white
         titleLabel.textAlignment = .center
@@ -244,13 +261,13 @@ class MovieDetailViewController: UIViewController {
         descriptionLabel.textColor = .white
         descriptionLabel.numberOfLines = 0
 
+        // Configura botões
         var watchConfig = UIButton.Configuration.filled()
         watchConfig.baseBackgroundColor = .white
         watchConfig.baseForegroundColor = .black
         watchConfig.image = UIImage(named: "play_arrow-24px")
         watchConfig.imagePlacement = .leading
         watchConfig.imagePadding = 8
-        watchConfig.cornerStyle = .medium
         var watchTitle = AttributedString("Assista")
         watchTitle.font = .boldSystemFont(ofSize: 16)
         watchConfig.attributedTitle = watchTitle
@@ -260,18 +277,14 @@ class MovieDetailViewController: UIViewController {
         favoriteConfig.baseBackgroundColor = .black
         favoriteConfig.background.strokeColor = .white
         favoriteConfig.background.strokeWidth = 1
-        favoriteConfig.imagePlacement = .leading
-        favoriteConfig.imagePadding = 8
-        favoriteConfig.cornerStyle = .medium
-        let symbolConfig = UIImage.SymbolConfiguration(pointSize: 14, weight: .regular)
-        favoriteConfig.image = UIImage(systemName: "star.fill", withConfiguration: symbolConfig)
+        favoriteConfig.image = UIImage(systemName: "star.fill")
         var favoriteTitle = AttributedString("Minha Lista")
         favoriteTitle.font = .boldSystemFont(ofSize: 16)
         favoriteConfig.attributedTitle = favoriteTitle
         favoriteButton.configuration = favoriteConfig
 
+        // Configura abas
         var tabButtonConfig = UIButton.Configuration.plain()
-        tabButtonConfig.contentInsets = .zero
         var similarTitle = AttributedString("ASSISTA TAMBÉM")
         similarTitle.font = .boldSystemFont(ofSize: 14)
         tabButtonConfig.attributedTitle = similarTitle
@@ -285,8 +298,8 @@ class MovieDetailViewController: UIViewController {
         tabButtonsStackView.distribution = .fillEqually
         tabButtonsStackView.addArrangedSubview(similarMoviesButton)
         tabButtonsStackView.addArrangedSubview(detailsButton)
-
         underlineView.backgroundColor = .white
+
         detailsLabel.font = .systemFont(ofSize: 14)
         detailsLabel.textColor = .white
         detailsLabel.numberOfLines = 0
@@ -296,12 +309,13 @@ class MovieDetailViewController: UIViewController {
         similarCollectionView.delegate = self
         similarCollectionView.register(MovieCollectionViewCell.self, forCellWithReuseIdentifier: MovieCollectionViewCell.identifier)
 
-        similarCollectionViewHeightConstraint = similarCollectionView.heightAnchor.constraint(equalToConstant: 0)
+        similarCollectionViewHeightConstraint = similarCollectionView.heightAnchor.constraint(equalToConstant: 0) // Constraint dinâmica
         similarCollectionViewHeightConstraint?.isActive = true
-        underlineLeadingConstraint = underlineView.leadingAnchor.constraint(equalTo: similarMoviesButton.leadingAnchor)
+        underlineLeadingConstraint = underlineView.leadingAnchor.constraint(equalTo: similarMoviesButton.leadingAnchor) // Constraint underline
 
+        // MARK: - Constraints principais
         NSLayoutConstraint.activate([
-            scrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            scrollView.topAnchor.constraint(equalTo: view.topAnchor),
             scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
@@ -313,6 +327,7 @@ class MovieDetailViewController: UIViewController {
             headerContainerView.topAnchor.constraint(equalTo: contentView.topAnchor),
             headerContainerView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
             headerContainerView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
+            headerContainerView.heightAnchor.constraint(greaterThanOrEqualToConstant: 600),
 
             backgroundBlurImageView.topAnchor.constraint(equalTo: headerContainerView.topAnchor),
             backgroundBlurImageView.leadingAnchor.constraint(equalTo: headerContainerView.leadingAnchor),
@@ -323,11 +338,6 @@ class MovieDetailViewController: UIViewController {
             gradientView.leadingAnchor.constraint(equalTo: headerContainerView.leadingAnchor),
             gradientView.trailingAnchor.constraint(equalTo: headerContainerView.trailingAnchor),
             gradientView.bottomAnchor.constraint(equalTo: headerContainerView.bottomAnchor),
-
-            dimView.topAnchor.constraint(equalTo: headerContainerView.topAnchor),
-            dimView.leadingAnchor.constraint(equalTo: headerContainerView.leadingAnchor),
-            dimView.trailingAnchor.constraint(equalTo: headerContainerView.trailingAnchor),
-            dimView.bottomAnchor.constraint(equalTo: headerContainerView.bottomAnchor),
 
             posterImageView.topAnchor.constraint(equalTo: headerContainerView.topAnchor, constant: 20),
             posterImageView.centerXAnchor.constraint(equalTo: headerContainerView.centerXAnchor),
@@ -381,36 +391,34 @@ class MovieDetailViewController: UIViewController {
             detailsLabel.bottomAnchor.constraint(lessThanOrEqualTo: pageContainerView.bottomAnchor)
         ])
 
-        headerContainerView.bottomAnchor.constraint(equalTo: underlineView.bottomAnchor, constant: 16).isActive = true
-
-        similarCollectionView.alpha = 1
-        detailsLabel.alpha = 0
-        updateButtonStyles()
+        headerContainerView.bottomAnchor.constraint(equalTo: underlineView.bottomAnchor, constant: 16).isActive = true // Ajuste final
+        similarCollectionView.alpha = 1 // Collection visível por padrão
+        detailsLabel.alpha = 0 // Detalhes invisíveis por padrão
+        updateButtonStyles() // Atualiza cores
     }
 }
 
+// MARK: - UICollectionView
 extension MovieDetailViewController: UICollectionViewDataSource, UICollectionViewDelegate {
     func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
-        viewModel?.similar.count ?? 0
+        viewModel?.similar.count ?? 0 // Número de filmes similares
     }
 
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
         guard
-            let cell = collectionView.dequeueReusableCell(
-                withReuseIdentifier: MovieCollectionViewCell.identifier,
-                for: indexPath
-            ) as? MovieCollectionViewCell,
+            let cell = collectionView.dequeueReusableCell(withReuseIdentifier: MovieCollectionViewCell.identifier, for: indexPath) as? MovieCollectionViewCell,
             let movie = viewModel?.similar[indexPath.row]
         else {
-            return UICollectionViewCell()
+            return UICollectionViewCell() // Caso falhe, retorna vazio
         }
-        cell.configure(with: movie.title, posterPath: movie.posterPath)
+
+        cell.configure(with: movie.title, posterPath: movie.posterPath) // Configura célula
         return cell
     }
 
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
-        guard let movie = viewModel?.similar[indexPath.row] else { return }
-        onSimilarMovieTapped?(movie)
+        guard let movie = viewModel?.similar[indexPath.row] else { return } // Pega filme
+        onSimilarMovieTapped?(movie) // Chama callback
     }
 }
 
